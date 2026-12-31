@@ -18,7 +18,7 @@
 set -euo pipefail
 
 APP_DIR="/opt/webdesktop"
-BROWSE_ROOT="${WEBDESKTOP_ROOT:-/srv/webdesktop-root}"
+BROWSE_ROOT="${WEBDESKTOP_ROOT:-/}"
 SERVICE_NAME="webdesktop"
 PID_FILE="/run/webdesktop.pid"
 
@@ -532,7 +532,7 @@ cat > "${APP_DIR}/uninstall.sh" <<'WEBDS_EOF'
 set -euo pipefail
 
 APP_DIR="${WEBDESKTOP_APP_DIR:-/opt/webdesktop}"
-BROWSE_ROOT="${WEBDESKTOP_ROOT:-/srv/webdesktop-root}"
+BROWSE_ROOT="${WEBDESKTOP_ROOT:-/}"
 SERVICE_NAME="webdesktop"
 PID_FILE="/run/webdesktop.pid"
 KEEP_ROOT=0
@@ -642,188 +642,189 @@ cat > "${APP_DIR}/static/index.html" <<'WEBDS_EOF'
 <title>Web 桌面文件浏览器</title>
 <style>
 :root {
-  --bg: #ffffff;
-  --bg-soft: #f6f7f9;
-  --line: #e6e8ec;
-  --fg: #1b1f24;
-  --fg-soft: #6b7280;
+  --fg: #14181f;
+  --fg-soft: #5b6472;
+  --fg-faint: #8b94a3;
   --accent: #0b57d0;
-  --accent-soft: #e8f0fe;
-  --radius: 12px;
-  --row-h: 52px;
+  --accent-soft: rgba(11, 87, 208, 0.12);
+  --panel: rgba(255, 255, 255, 0.86);
+  --line: rgba(20, 24, 31, 0.10);
+  --tile: rgba(255, 255, 255, 0.52);
+  --radius: 14px;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; height: 100%; }
 body {
-  background: var(--bg);
   color: var(--fg);
-  font-family: "Ubuntu", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 15px;
   line-height: 1.5;
+  /* 壁纸：两层柔和渐变，不使用任何品牌图形或外部图片 */
+  background:
+    radial-gradient(1200px 700px at 12% 8%, rgba(96, 132, 214, 0.18), transparent 60%),
+    radial-gradient(1000px 620px at 88% 92%, rgba(140, 112, 214, 0.16), transparent 62%),
+    linear-gradient(168deg, #f6f8fc 0%, #eaf0f9 52%, #e7ecf7 100%);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
 }
-a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; }
 
-/* 顶部栏 */
-header {
+/* 顶部面板 */
+.topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
-  background: var(--bg);
+  z-index: 20;
+  background: var(--panel);
   border-bottom: 1px solid var(--line);
+  box-shadow: 0 1px 12px rgba(20, 24, 31, 0.05);
 }
-.bar {
+.topbar-inner {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  max-width: 1080px;
+  gap: 10px;
+  max-width: 1240px;
   margin: 0 auto;
+  padding: 10px 18px;
 }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand svg { flex: none; }
-.brand h1 { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; }
-.brand p { margin: 0; font-size: 12px; color: var(--fg-soft); white-space: nowrap; }
-.tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-  transition: background-color 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
-}
-.icon-btn:hover { background: var(--bg-soft); }
-.icon-btn:active { transform: scale(0.92); }
-.icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.icon-btn[disabled] { opacity: 0.35; cursor: default; }
-.icon-btn svg { width: 20px; height: 20px; }
-
-/* 面包屑 */
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-wrap: wrap;
-  padding: 0 16px 12px;
-  max-width: 1080px;
-  margin: 0 auto;
-}
+.crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; flex-wrap: wrap; }
 .crumbs button {
   border: 0;
   background: transparent;
   padding: 6px 10px;
   min-height: 32px;
-  border-radius: 8px;
+  border-radius: 9px;
   color: var(--accent);
   cursor: pointer;
   transition: background-color 0.18s ease, transform 0.18s ease;
 }
 .crumbs button:hover { background: var(--accent-soft); }
 .crumbs button:active { transform: scale(0.95); }
-.crumbs .sep { color: var(--fg-soft); font-size: 12px; }
+.crumbs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.crumbs .sep { color: var(--fg-faint); font-size: 12px; }
 .crumbs .current { color: var(--fg); font-weight: 600; padding: 6px 4px; }
-
-/* 列表 */
-main { max-width: 1080px; margin: 0 auto; padding: 8px 16px 48px; }
-.list-head {
-  display: grid;
-  grid-template-columns: 40px 1fr 96px 132px 88px;
-  gap: 8px;
-  align-items: center;
-  padding: 8px 10px;
-  font-size: 12px;
+.spacer { flex: 1 1 auto; }
+.tools { display: flex; align-items: center; gap: 4px; }
+.clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
   color: var(--fg-soft);
-  border-bottom: 1px solid var(--line);
+  padding: 0 8px;
+  white-space: nowrap;
 }
-.list { list-style: none; margin: 0; padding: 0; }
-.row {
-  display: grid;
-  grid-template-columns: 40px 1fr 96px 132px 88px;
-  gap: 8px;
+.icon-btn {
+  display: inline-flex;
   align-items: center;
-  min-height: var(--row-h);
-  padding: 6px 10px;
-  border-radius: var(--radius);
-  border-bottom: 1px solid var(--line);
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
   cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+.icon-btn:hover { background: rgba(20, 24, 31, 0.06); }
+.icon-btn:active { transform: scale(0.9); }
+.icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.icon-btn[disabled] { opacity: 0.32; cursor: default; }
+.icon-btn svg { width: 19px; height: 19px; }
+.btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.18s ease, background-color 0.18s ease, opacity 0.18s ease;
+}
+.btn-text svg { width: 15px; height: 15px; }
+.btn-text:hover { background: #0a4bb8; }
+.btn-text:active { transform: scale(0.95); }
+.btn-text[disabled] { opacity: 0; pointer-events: none; }
+
+/* 桌面图标区 */
+.desktop {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 26px 18px 56px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 6px 10px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  cursor: default;
+  user-select: none;
   opacity: 0;
-  transform: translateY(6px);
-  animation: row-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transition: background-color 0.18s ease, transform 0.18s ease;
+  transform: translateY(8px) scale(0.97);
+  animation: tile-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
-.row:hover { background: var(--bg-soft); }
-.row:active { transform: scale(0.995); }
-.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-@keyframes row-in {
-  to { opacity: 1; transform: translateY(0); }
+@keyframes tile-in {
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.row-icon {
-  width: 32px;
-  height: 32px;
+.tile:hover { background: var(--tile); }
+.tile.selected { background: var(--accent-soft); border-color: rgba(11, 87, 208, 0.35); }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tile-icon {
+  width: 60px;
+  height: 60px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-.row-icon img { width: 32px; height: 32px; object-fit: contain; }
-.row-icon svg { width: 26px; height: 26px; color: var(--fg-soft); }
-.row-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row.is-dir .row-name { font-weight: 600; }
-.row-size, .row-type { font-size: 12px; color: var(--fg-soft); text-align: right; }
-.row-action {
-  justify-self: end;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--accent);
-  padding: 6px 10px;
-  min-height: 32px;
-  border-radius: 8px;
-  transition: background-color 0.18s ease, transform 0.18s ease;
+.tile-icon img { width: 56px; height: 56px; object-fit: contain; }
+.tile-icon svg { width: 48px; height: 48px; color: var(--fg-faint); }
+.tile-name {
+  max-width: 100%;
+  font-size: 13px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.35;
 }
-.row-action:hover { background: var(--accent-soft); }
-.row-action:active { transform: scale(0.94); }
-.row-action svg { width: 14px; height: 14px; }
-
 .empty {
-  padding: 40px 12px;
+  grid-column: 1 / -1;
+  padding: 60px 12px;
   text-align: center;
   color: var(--fg-soft);
-  font-size: 14px;
   opacity: 0;
-  animation: row-in 0.26s ease forwards;
+  animation: tile-in 0.28s ease forwards;
 }
 .status {
-  padding: 8px 16px 12px;
-  max-width: 1080px;
+  max-width: 1240px;
   margin: 0 auto;
+  padding: 0 18px 28px;
   font-size: 12px;
-  color: var(--fg-soft);
+  color: var(--fg-faint);
 }
 .status.error { color: #c62828; }
 
 @media (max-width: 720px) {
-  .bar { flex-wrap: wrap; row-gap: 4px; }
-  .brand { flex: 1 1 100%; }
-  .tools { margin-left: auto; }
-  .brand p { display: none; }
-  .list-head { display: none; }
-  .row { grid-template-columns: 36px 1fr auto; }
-  .row-size { display: none; }
-  .row-type { display: none; }
-  .row-action span { display: none; }
+  .topbar-inner { flex-wrap: wrap; row-gap: 6px; padding: 8px 12px; }
+  .crumbs { flex: 1 1 100%; order: 1; }
+  .tools { order: 2; margin-left: auto; }
   .icon-btn { width: 44px; height: 44px; }
-  .crumbs button { min-height: 44px; }
+  .btn-text { height: 44px; padding: 0 16px; }
+  .clock { display: none; }
+  .desktop { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; padding: 16px 10px 40px; }
+  .tile-icon { width: 66px; height: 66px; }
+  .tile-icon img { width: 60px; height: 60px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -836,65 +837,44 @@ main { max-width: 1080px; margin: 0 auto; padding: 8px 16px 48px; }
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-logo" viewBox="0 0 24 24">
-    <rect x="2" y="3" width="20" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
-    <path d="M2 8h20M8 8v12" fill="none" stroke="currentColor" stroke-width="1.6"/>
+  <symbol id="i-back" viewBox="0 0 24 24">
+    <path d="M14 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
   <symbol id="i-up" viewBox="0 0 24 24">
     <path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-  </symbol>
-  <symbol id="i-back" viewBox="0 0 24 24">
-    <path d="M14 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24">
     <path d="M20 12a8 8 0 1 1-2.4-5.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
     <path d="M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
-  <symbol id="i-home" viewBox="0 0 24 24">
-    <path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-  </symbol>
-  <symbol id="i-file" viewBox="0 0 24 24">
-    <path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-    <path d="M14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-  </symbol>
-  <symbol id="i-folder" viewBox="0 0 24 24">
-    <path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-  </symbol>
-  <symbol id="i-enter" viewBox="0 0 24 24">
-    <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-  </symbol>
   <symbol id="i-download" viewBox="0 0 24 24">
     <path d="M12 4v10m0 0l-4-4m4 4l4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
   </symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24">
+    <path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-file" viewBox="0 0 24 24">
+    <path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+  </symbol>
 </svg>
 
-<header>
-  <div class="bar">
-    <div class="brand">
-      <svg width="26" height="26" style="color:var(--accent)"><use href="#i-logo"></use></svg>
-      <div>
-        <h1>Web 桌面文件浏览器</h1>
-        <p>浏览服务器文件系统</p>
-      </div>
-    </div>
+<header class="topbar">
+  <div class="topbar-inner">
+    <nav class="crumbs" id="crumbs" aria-label="路径"></nav>
+    <span class="spacer"></span>
     <div class="tools">
-      <button class="icon-btn" id="btn-home" title="根目录" aria-label="根目录"><svg><use href="#i-home"></use></svg></button>
       <button class="icon-btn" id="btn-back" title="后退" aria-label="后退"><svg><use href="#i-back"></use></svg></button>
       <button class="icon-btn" id="btn-up" title="上级目录" aria-label="上级目录"><svg><use href="#i-up"></use></svg></button>
       <button class="icon-btn" id="btn-refresh" title="刷新" aria-label="刷新"><svg><use href="#i-refresh"></use></svg></button>
+      <button class="btn-text" id="btn-download" title="下载选中文件" disabled><svg><use href="#i-download"></use></svg><span>下载</span></button>
+      <span class="clock" id="clock"></span>
     </div>
   </div>
-  <nav class="crumbs" id="crumbs" aria-label="路径"></nav>
 </header>
 
-<main>
-  <div class="list-head">
-    <span></span><span>名称</span><span style="text-align:right">大小</span><span style="text-align:right">类型</span><span style="text-align:right">操作</span>
-  </div>
-  <ul class="list" id="list"></ul>
-  <div class="empty" id="empty" hidden>该目录为空</div>
-</main>
+<main class="desktop" id="desktop"></main>
 <div class="status" id="status"></div>
 
 <script src="app.js"></script>
@@ -902,21 +882,23 @@ main { max-width: 1080px; margin: 0 auto; padding: 8px 16px 48px; }
 </html>
 WEBDS_EOF
 cat > "${APP_DIR}/static/app.js" <<'WEBDS_EOF'
-/* 文件浏览器前端逻辑：使用 hash 路由保存当前路径，列表排序与图标均由后端提供。 */
+/* 桌面式文件浏览：图标铺在壁纸上，单击选中、双击打开，路径用 hash 记录。 */
 (function () {
   'use strict';
 
-  var listEl = document.getElementById('list');
-  var emptyEl = document.getElementById('empty');
+  var desktopEl = document.getElementById('desktop');
   var crumbsEl = document.getElementById('crumbs');
   var statusEl = document.getElementById('status');
+  var clockEl = document.getElementById('clock');
   var btnUp = document.getElementById('btn-up');
   var btnBack = document.getElementById('btn-back');
-  var btnHome = document.getElementById('btn-home');
   var btnRefresh = document.getElementById('btn-refresh');
+  var btnDownload = document.getElementById('btn-download');
 
   /* 当前浏览的相对路径，根目录用 "." 表示。 */
   var current = '.';
+  /* 选中的条目路径，用于决定“下载”按钮的指向。 */
+  var selected = null;
 
   /* 从 hash 中解析相对路径：#/a/b -> a/b，空 hash 或 #/ 视为根目录。 */
   function pathFromHash() {
@@ -947,7 +929,7 @@ cat > "${APP_DIR}/static/app.js" <<'WEBDS_EOF'
 
   /* 把字节数格式化为易读文本。 */
   function formatSize(bytes) {
-    if (bytes <= 0) {
+    if (!bytes || bytes <= 0) {
       return '-';
     }
     var units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -961,21 +943,23 @@ cat > "${APP_DIR}/static/app.js" <<'WEBDS_EOF'
     return text + ' ' + units[index];
   }
 
-  /* 生成图标地址，图标缺失时由 onerror 回退到内置矢量占位图。 */
+  /* 生成图标地址，图标缺失时回退到内置矢量占位图。 */
   function iconUrl(name) {
     return '/api/icon?name=' + encodeURIComponent(name) + '&size=48x48';
   }
 
-  /* 构造单个条目节点。 */
-  function buildRow(entry, index) {
-    var row = document.createElement('li');
-    row.className = 'row' + (entry.isDir ? ' is-dir' : '');
-    row.style.animationDelay = Math.min(index, 12) * 12 + 'ms';
-    row.tabIndex = 0;
-    row.setAttribute('data-path', entry.path);
+  /* 构造一个桌面图标。 */
+  function buildTile(entry, index) {
+    var tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.tabIndex = 0;
+    tile.setAttribute('role', 'button');
+    tile.setAttribute('data-path', entry.path);
+    tile.setAttribute('data-dir', entry.isDir ? '1' : '0');
+    tile.style.animationDelay = Math.min(index, 18) * 14 + 'ms';
 
     var iconBox = document.createElement('span');
-    iconBox.className = 'row-icon';
+    iconBox.className = 'tile-icon';
     var img = document.createElement('img');
     img.src = iconUrl(entry.icon);
     img.alt = '';
@@ -989,54 +973,17 @@ cat > "${APP_DIR}/static/app.js" <<'WEBDS_EOF'
     iconBox.appendChild(img);
 
     var name = document.createElement('span');
-    name.className = 'row-name';
+    name.className = 'tile-name';
     name.textContent = entry.name;
-
-    var size = document.createElement('span');
-    size.className = 'row-size';
-    size.textContent = entry.isDir ? '-' : formatSize(entry.size);
-
-    var type = document.createElement('span');
-    type.className = 'row-type';
-    type.textContent = entry.mimeType;
-
-    var action;
-    if (entry.isDir) {
-      // 目录不提供下载，改为进入子目录的操作按钮。
-      action = document.createElement('button');
-      action.className = 'row-action';
-      action.type = 'button';
-      action.title = '打开';
-      var enterIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      var enterUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-      enterUse.setAttribute('href', '#i-enter');
-      enterIcon.appendChild(enterUse);
-      action.appendChild(enterIcon);
-      var enterText = document.createElement('span');
-      enterText.textContent = '打开';
-      action.appendChild(enterText);
+    if (!entry.isDir) {
+      name.title = entry.name + ' · ' + formatSize(entry.size) + ' · ' + entry.mimeType;
     } else {
-      action = document.createElement('a');
-      action.className = 'row-action';
-      action.href = '/api/download?path=' + encodeURIComponent(entry.path);
-      action.setAttribute('download', entry.name);
-      action.title = '下载';
-      var actionIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      var actionUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-      actionUse.setAttribute('href', '#i-download');
-      actionIcon.appendChild(actionUse);
-      var actionText = document.createElement('span');
-      actionText.textContent = '下载';
-      action.appendChild(actionIcon);
-      action.appendChild(actionText);
+      name.title = entry.name;
     }
 
-    row.appendChild(iconBox);
-    row.appendChild(name);
-    row.appendChild(size);
-    row.appendChild(type);
-    row.appendChild(action);
-    return row;
+    tile.appendChild(iconBox);
+    tile.appendChild(name);
+    return tile;
   }
 
   /* 渲染面包屑导航。 */
@@ -1044,7 +991,7 @@ cat > "${APP_DIR}/static/app.js" <<'WEBDS_EOF'
     crumbsEl.textContent = '';
     var root = document.createElement('button');
     root.type = 'button';
-    root.textContent = '根目录';
+    root.textContent = '桌面';
     root.addEventListener('click', function () {
       navigate('.');
     });
@@ -1075,23 +1022,44 @@ cat > "${APP_DIR}/static/app.js" <<'WEBDS_EOF'
     });
   }
 
-  /* 渲染列表内容。 */
-  function render(entries) {
-    listEl.textContent = '';
-    entries.forEach(function (entry, index) {
-      listEl.appendChild(buildRow(entry, index));
+  /* 选中某个图标。 */
+  function selectTile(tile) {
+    var tiles = desktopEl.querySelectorAll('.tile');
+    tiles.forEach(function (item) {
+      item.classList.remove('selected');
     });
-    emptyEl.hidden = entries.length !== 0;
+    if (!tile) {
+      selected = null;
+      btnDownload.disabled = true;
+      return;
+    }
+    tile.classList.add('selected');
+    selected = tile.getAttribute('data-path');
+    btnDownload.disabled = tile.getAttribute('data-dir') === '1';
+  }
+
+  /* 渲染桌面图标。 */
+  function render(entries) {
+    desktopEl.textContent = '';
+    entries.forEach(function (entry, index) {
+      desktopEl.appendChild(buildTile(entry, index));
+    });
+    if (entries.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = '这个目录是空的';
+      desktopEl.appendChild(empty);
+    }
+    selectTile(null);
     var dirs = entries.filter(function (entry) { return entry.isDir; }).length;
     var files = entries.length - dirs;
     statusEl.className = 'status';
-    statusEl.textContent = '共 ' + dirs + ' 个目录，' + files + ' 个文件';
+    statusEl.textContent = dirs + ' 个文件夹 · ' + files + ' 个文件';
   }
 
   /* 显示错误提示。 */
   function showError(message) {
-    listEl.textContent = '';
-    emptyEl.hidden = true;
+    desktopEl.textContent = '';
     statusEl.className = 'status error';
     statusEl.textContent = '读取失败：' + message;
   }
@@ -1100,8 +1068,7 @@ cat > "${APP_DIR}/static/app.js" <<'WEBDS_EOF'
   function load(path) {
     current = path;
     renderCrumbs(path);
-    var parent = parentOf(path);
-    btnUp.disabled = parent === null;
+    btnUp.disabled = parentOf(path) === null;
     statusEl.className = 'status';
     statusEl.textContent = '加载中…';
     return fetch('/api/list?path=' + encodeURIComponent(path))
@@ -1121,29 +1088,65 @@ cat > "${APP_DIR}/static/app.js" <<'WEBDS_EOF'
       });
   }
 
-  /* 点击目录进入子目录，点击下载链接则由浏览器直接下载。 */
-  listEl.addEventListener('click', function (event) {
-    if (event.target.closest('a')) {
+  /* 顶部面板时钟。 */
+  function tickClock() {
+    var now = new Date();
+    var week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+    clockEl.textContent = now.getMonth() + 1 + '月' + now.getDate() + '日 周' + week + ' ' +
+      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  }
+
+  /* 下载选中的文件。 */
+  function downloadSelected() {
+    if (!selected) {
       return;
     }
-    var row = event.target.closest('.row');
-    if (!row) {
+    var tile = desktopEl.querySelector('.tile[data-path="' + selected.replace(/"/g, '\\"') + '"]');
+    if (!tile || tile.getAttribute('data-dir') === '1') {
       return;
     }
-    if (row.classList.contains('is-dir')) {
-      navigate(row.getAttribute('data-path'));
+    window.location.href = '/api/download?path=' + encodeURIComponent(selected);
+  }
+
+  /* 单击选中，双击打开目录或下载文件。 */
+  desktopEl.addEventListener('click', function (event) {
+    var tile = event.target.closest('.tile');
+    selectTile(tile);
+  });
+  desktopEl.addEventListener('dblclick', function (event) {
+    var tile = event.target.closest('.tile');
+    if (!tile) {
+      return;
+    }
+    if (tile.getAttribute('data-dir') === '1') {
+      navigate(tile.getAttribute('data-path'));
+    } else {
+      downloadSelected();
     }
   });
 
-  /* 键盘操作：回车或空格打开目录。 */
-  listEl.addEventListener('keydown', function (event) {
-    if (event.key !== 'Enter' && event.key !== ' ') {
-      return;
-    }
-    var row = event.target.closest('.row');
-    if (row && row.classList.contains('is-dir')) {
+  /* 键盘操作：回车打开，Backspace 回到上级。 */
+  desktopEl.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      var tile = event.target.closest('.tile');
+      if (!tile) {
+        return;
+      }
       event.preventDefault();
-      navigate(row.getAttribute('data-path'));
+      if (tile.getAttribute('data-dir') === '1') {
+        navigate(tile.getAttribute('data-path'));
+      } else {
+        downloadSelected();
+      }
+    }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Backspace') {
+      var parent = parentOf(current);
+      if (parent !== null) {
+        event.preventDefault();
+        navigate(parent);
+      }
     }
   });
 
@@ -1156,17 +1159,17 @@ cat > "${APP_DIR}/static/app.js" <<'WEBDS_EOF'
   btnBack.addEventListener('click', function () {
     history.back();
   });
-  btnHome.addEventListener('click', function () {
-    navigate('.');
-  });
   btnRefresh.addEventListener('click', function () {
     load(current);
   });
+  btnDownload.addEventListener('click', downloadSelected);
 
   window.addEventListener('hashchange', function () {
     load(pathFromHash());
   });
 
+  tickClock();
+  setInterval(tickClock, 30000);
   load(pathFromHash());
 })();
 WEBDS_EOF
@@ -1228,11 +1231,16 @@ go build -o "${APP_DIR}/webdesktop" .
 log "准备浏览根目录：${BROWSE_ROOT}"
 mkdir -p "${BROWSE_ROOT}"
 chmod 755 "${BROWSE_ROOT}"
-# 静态资源与图标要放在工作目录下（后端用 ./static 与 ./icons 读取），
-# 因此复制而不是软链，软链在目录列表里会被识别成普通文件。
+# 后端按相对路径 ./static 与 ./icons 读取页面与图标，所以浏览根目录下必须备好这两项。
+# 根目录是 / 时用软链，避免把文件复制到文件系统根上。
 rm -rf "${BROWSE_ROOT}/static" "${BROWSE_ROOT}/icons"
-cp -r "${APP_DIR}/static" "${BROWSE_ROOT}/static"
-[ -d "${APP_DIR}/icons" ] && cp -r "${APP_DIR}/icons" "${BROWSE_ROOT}/icons"
+if [ "${BROWSE_ROOT}" = "/" ]; then
+  ln -sfn "${APP_DIR}/static" "${BROWSE_ROOT}/static"
+  ln -sfn "${APP_DIR}/icons" "${BROWSE_ROOT}/icons"
+else
+  cp -r "${APP_DIR}/static" "${BROWSE_ROOT}/static"
+  [ -d "${APP_DIR}/icons" ] && cp -r "${APP_DIR}/icons" "${BROWSE_ROOT}/icons"
+fi
 
 # 6. 启动服务
 if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files >/dev/null 2>&1; then
