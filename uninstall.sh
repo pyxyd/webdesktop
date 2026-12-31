@@ -14,7 +14,7 @@
 set -euo pipefail
 
 APP_DIR="${WEBDESKTOP_APP_DIR:-/opt/webdesktop}"
-BROWSE_ROOT="${WEBDESKTOP_ROOT:-/srv/webdesktop-root}"
+BROWSE_ROOT="${WEBDESKTOP_ROOT:-/}"
 SERVICE_NAME="webdesktop"
 PID_FILE="/run/webdesktop.pid"
 KEEP_ROOT=0
