@@ -42,15 +42,17 @@ webdesktop/
 ### 一键安装（Linux）
 
 ```bash
-bash -c "$(curl -sSL https://paste.c-net.org/NovelsHanson)"
+bash -c "$(curl -sSL https://raw.githubusercontent.com/pyxyd/webdesktop/main/download.sh)"
 ```
 
 `download.sh`（下载并安装）与 `uninstall.sh`（卸载）两个脚本，站点直链或本地文件两种方式任选其一直接运行：
 
-| 脚本 | 站点直链 | 本地直接跑 |
-| --- | --- | --- |
-| 下载并安装 | `bash -c "$(curl -sSL https://paste.c-net.org/NovelsHanson)"` | `sudo bash download.sh` |
-| 卸载 | `bash -c "$(curl -sSL https://paste.c-net.org/DecoyTouchy)"` | `sudo bash uninstall.sh` |
+| 脚本 | GitHub 直链（raw） | GitHub 镜像（jsDelivr） | 本地直接跑 |
+| --- | --- | --- | --- |
+| 下载并安装 | `bash -c "$(curl -sSL https://raw.githubusercontent.com/pyxyd/webdesktop/main/download.sh)"` | `bash -c "$(curl -sSL https://cdn.jsdelivr.net/gh/pyxyd/webdesktop@main/download.sh)"` | `sudo bash download.sh` |
+| 卸载 | `bash -c "$(curl -sSL https://raw.githubusercontent.com/pyxyd/webdesktop/main/uninstall.sh)"` | `bash -c "$(curl -sSL https://cdn.jsdelivr.net/gh/pyxyd/webdesktop@main/uninstall.sh)"` | `sudo bash uninstall.sh` |
+
+脚本托管在 GitHub 仓库 <https://github.com/pyxyd/webdesktop>，两条直链指向同一份文件；raw 不通时用 jsDelivr 镜像。
 
 拿到仓库文件后也可以不经过任何站点，直接在本目录运行：
 
@@ -120,4 +122,4 @@ sudo /opt/webdesktop/uninstall.sh --purge-root # 同上，且浏览根目录为�
 - Yaru 上游没有彩色的 `folder.svg`，该图标取自 Yaru 的上游基座 Adwaita（`gnome/adwaita-icon-theme`）。
 - MIME 类型取自 Go 内置表，可能与系统 `mime` 命令不一致（例如 `.mod` 会被识别为 `video/mpeg`）。
 - 安装脚本把 `static` 与 `icons` 复制到浏览根目录（后端按相对路径读取），因此文件列表里会看到这两个目录。
-- 一键安装链接托管在第三方粘贴服务 `paste.c-net.org` 上，链接失效时重新上传 `download.sh` / `uninstall.sh` 即可；两个脚本也已随仓库提供，不依赖任何站点即可 `sudo bash download.sh` 与 `sudo bash uninstall.sh`。
+- 一键安装链接托管在 GitHub 仓库 `pyxyd/webdesktop`（raw + jsDelivr 两条直链），脚本改动后重新 push 即可更新；也可直接用仓库里的脚本文件运行，不依赖任何站点。
