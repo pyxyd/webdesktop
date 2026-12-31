@@ -1,18 +1,20 @@
-/* 文件浏览器前端逻辑：使用 hash 路由保存当前路径，列表排序与图标均由后端提供。 */
+/* 桌面式文件浏览：图标铺在壁纸上，单击选中、双击打开，路径用 hash 记录。 */
 (function () {
   'use strict';
 
-  var listEl = document.getElementById('list');
-  var emptyEl = document.getElementById('empty');
+  var desktopEl = document.getElementById('desktop');
   var crumbsEl = document.getElementById('crumbs');
   var statusEl = document.getElementById('status');
+  var clockEl = document.getElementById('clock');
   var btnUp = document.getElementById('btn-up');
   var btnBack = document.getElementById('btn-back');
-  var btnHome = document.getElementById('btn-home');
   var btnRefresh = document.getElementById('btn-refresh');
+  var btnDownload = document.getElementById('btn-download');
 
   /* 当前浏览的相对路径，根目录用 "." 表示。 */
   var current = '.';
+  /* 选中的条目路径，用于决定“下载”按钮的指向。 */
+  var selected = null;
 
   /* 从 hash 中解析相对路径：#/a/b -> a/b，空 hash 或 #/ 视为根目录。 */
   function pathFromHash() {
@@ -43,7 +45,7 @@
 
   /* 把字节数格式化为易读文本。 */
   function formatSize(bytes) {
-    if (bytes <= 0) {
+    if (!bytes || bytes <= 0) {
       return '-';
     }
     var units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -57,21 +59,23 @@
     return text + ' ' + units[index];
   }
 
-  /* 生成图标地址，图标缺失时由 onerror 回退到内置矢量占位图。 */
+  /* 生成图标地址，图标缺失时回退到内置矢量占位图。 */
   function iconUrl(name) {
     return '/api/icon?name=' + encodeURIComponent(name) + '&size=48x48';
   }
 
-  /* 构造单个条目节点。 */
-  function buildRow(entry, index) {
-    var row = document.createElement('li');
-    row.className = 'row' + (entry.isDir ? ' is-dir' : '');
-    row.style.animationDelay = Math.min(index, 12) * 12 + 'ms';
-    row.tabIndex = 0;
-    row.setAttribute('data-path', entry.path);
+  /* 构造一个桌面图标。 */
+  function buildTile(entry, index) {
+    var tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.tabIndex = 0;
+    tile.setAttribute('role', 'button');
+    tile.setAttribute('data-path', entry.path);
+    tile.setAttribute('data-dir', entry.isDir ? '1' : '0');
+    tile.style.animationDelay = Math.min(index, 18) * 14 + 'ms';
 
     var iconBox = document.createElement('span');
-    iconBox.className = 'row-icon';
+    iconBox.className = 'tile-icon';
     var img = document.createElement('img');
     img.src = iconUrl(entry.icon);
     img.alt = '';
@@ -85,54 +89,17 @@
     iconBox.appendChild(img);
 
     var name = document.createElement('span');
-    name.className = 'row-name';
+    name.className = 'tile-name';
     name.textContent = entry.name;
-
-    var size = document.createElement('span');
-    size.className = 'row-size';
-    size.textContent = entry.isDir ? '-' : formatSize(entry.size);
-
-    var type = document.createElement('span');
-    type.className = 'row-type';
-    type.textContent = entry.mimeType;
-
-    var action;
-    if (entry.isDir) {
-      // 目录不提供下载，改为进入子目录的操作按钮。
-      action = document.createElement('button');
-      action.className = 'row-action';
-      action.type = 'button';
-      action.title = '打开';
-      var enterIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      var enterUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-      enterUse.setAttribute('href', '#i-enter');
-      enterIcon.appendChild(enterUse);
-      action.appendChild(enterIcon);
-      var enterText = document.createElement('span');
-      enterText.textContent = '打开';
-      action.appendChild(enterText);
+    if (!entry.isDir) {
+      name.title = entry.name + ' · ' + formatSize(entry.size) + ' · ' + entry.mimeType;
     } else {
-      action = document.createElement('a');
-      action.className = 'row-action';
-      action.href = '/api/download?path=' + encodeURIComponent(entry.path);
-      action.setAttribute('download', entry.name);
-      action.title = '下载';
-      var actionIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      var actionUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-      actionUse.setAttribute('href', '#i-download');
-      actionIcon.appendChild(actionUse);
-      var actionText = document.createElement('span');
-      actionText.textContent = '下载';
-      action.appendChild(actionIcon);
-      action.appendChild(actionText);
+      name.title = entry.name;
     }
 
-    row.appendChild(iconBox);
-    row.appendChild(name);
-    row.appendChild(size);
-    row.appendChild(type);
-    row.appendChild(action);
-    return row;
+    tile.appendChild(iconBox);
+    tile.appendChild(name);
+    return tile;
   }
 
   /* 渲染面包屑导航。 */
@@ -140,7 +107,7 @@
     crumbsEl.textContent = '';
     var root = document.createElement('button');
     root.type = 'button';
-    root.textContent = '根目录';
+    root.textContent = '桌面';
     root.addEventListener('click', function () {
       navigate('.');
     });
@@ -171,23 +138,44 @@
     });
   }
 
-  /* 渲染列表内容。 */
-  function render(entries) {
-    listEl.textContent = '';
-    entries.forEach(function (entry, index) {
-      listEl.appendChild(buildRow(entry, index));
+  /* 选中某个图标。 */
+  function selectTile(tile) {
+    var tiles = desktopEl.querySelectorAll('.tile');
+    tiles.forEach(function (item) {
+      item.classList.remove('selected');
     });
-    emptyEl.hidden = entries.length !== 0;
+    if (!tile) {
+      selected = null;
+      btnDownload.disabled = true;
+      return;
+    }
+    tile.classList.add('selected');
+    selected = tile.getAttribute('data-path');
+    btnDownload.disabled = tile.getAttribute('data-dir') === '1';
+  }
+
+  /* 渲染桌面图标。 */
+  function render(entries) {
+    desktopEl.textContent = '';
+    entries.forEach(function (entry, index) {
+      desktopEl.appendChild(buildTile(entry, index));
+    });
+    if (entries.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = '这个目录是空的';
+      desktopEl.appendChild(empty);
+    }
+    selectTile(null);
     var dirs = entries.filter(function (entry) { return entry.isDir; }).length;
     var files = entries.length - dirs;
     statusEl.className = 'status';
-    statusEl.textContent = '共 ' + dirs + ' 个目录，' + files + ' 个文件';
+    statusEl.textContent = dirs + ' 个文件夹 · ' + files + ' 个文件';
   }
 
   /* 显示错误提示。 */
   function showError(message) {
-    listEl.textContent = '';
-    emptyEl.hidden = true;
+    desktopEl.textContent = '';
     statusEl.className = 'status error';
     statusEl.textContent = '读取失败：' + message;
   }
@@ -196,8 +184,7 @@
   function load(path) {
     current = path;
     renderCrumbs(path);
-    var parent = parentOf(path);
-    btnUp.disabled = parent === null;
+    btnUp.disabled = parentOf(path) === null;
     statusEl.className = 'status';
     statusEl.textContent = '加载中…';
     return fetch('/api/list?path=' + encodeURIComponent(path))
@@ -217,29 +204,65 @@
       });
   }
 
-  /* 点击目录进入子目录，点击下载链接则由浏览器直接下载。 */
-  listEl.addEventListener('click', function (event) {
-    if (event.target.closest('a')) {
+  /* 顶部面板时钟。 */
+  function tickClock() {
+    var now = new Date();
+    var week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+    clockEl.textContent = now.getMonth() + 1 + '月' + now.getDate() + '日 周' + week + ' ' +
+      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  }
+
+  /* 下载选中的文件。 */
+  function downloadSelected() {
+    if (!selected) {
       return;
     }
-    var row = event.target.closest('.row');
-    if (!row) {
+    var tile = desktopEl.querySelector('.tile[data-path="' + selected.replace(/"/g, '\\"') + '"]');
+    if (!tile || tile.getAttribute('data-dir') === '1') {
       return;
     }
-    if (row.classList.contains('is-dir')) {
-      navigate(row.getAttribute('data-path'));
+    window.location.href = '/api/download?path=' + encodeURIComponent(selected);
+  }
+
+  /* 单击选中，双击打开目录或下载文件。 */
+  desktopEl.addEventListener('click', function (event) {
+    var tile = event.target.closest('.tile');
+    selectTile(tile);
+  });
+  desktopEl.addEventListener('dblclick', function (event) {
+    var tile = event.target.closest('.tile');
+    if (!tile) {
+      return;
+    }
+    if (tile.getAttribute('data-dir') === '1') {
+      navigate(tile.getAttribute('data-path'));
+    } else {
+      downloadSelected();
     }
   });
 
-  /* 键盘操作：回车或空格打开目录。 */
-  listEl.addEventListener('keydown', function (event) {
-    if (event.key !== 'Enter' && event.key !== ' ') {
-      return;
-    }
-    var row = event.target.closest('.row');
-    if (row && row.classList.contains('is-dir')) {
+  /* 键盘操作：回车打开，Backspace 回到上级。 */
+  desktopEl.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      var tile = event.target.closest('.tile');
+      if (!tile) {
+        return;
+      }
       event.preventDefault();
-      navigate(row.getAttribute('data-path'));
+      if (tile.getAttribute('data-dir') === '1') {
+        navigate(tile.getAttribute('data-path'));
+      } else {
+        downloadSelected();
+      }
+    }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Backspace') {
+      var parent = parentOf(current);
+      if (parent !== null) {
+        event.preventDefault();
+        navigate(parent);
+      }
     }
   });
 
@@ -252,16 +275,16 @@
   btnBack.addEventListener('click', function () {
     history.back();
   });
-  btnHome.addEventListener('click', function () {
-    navigate('.');
-  });
   btnRefresh.addEventListener('click', function () {
     load(current);
   });
+  btnDownload.addEventListener('click', downloadSelected);
 
   window.addEventListener('hashchange', function () {
     load(pathFromHash());
   });
 
+  tickClock();
+  setInterval(tickClock, 30000);
   load(pathFromHash());
 })();
