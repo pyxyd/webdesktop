@@ -65,7 +65,7 @@ sudo bash uninstall.sh    # 卸载
 同步图标 → 编译 → 注册 systemd 服务 `webdesktop` → 健康检查 → 打印访问地址。
 
 - 项目目录：`/opt/webdesktop`
-- 浏览根目录：`/srv/webdesktop-root`（安装时用 `WEBDESKTOP_ROOT=/your/path bash -c "..."` 覆盖）
+- 浏览根目录：`/`（整个文件系统，桌面上就是这台机器的全部目录）；安装时用 `WEBDESKTOP_ROOT=/your/path bash -c "..."` 可改成只看某个子目录
 - 没有 systemd 的环境会退化为 nohup 常驻，并用 `webdesktop-ctl {start|stop|restart|log}` 控制
 - 卸载：`sudo /opt/webdesktop/uninstall.sh`（加 `--purge-root` 可连空的浏览根目录一起清）
 
@@ -119,7 +119,8 @@ sudo /opt/webdesktop/uninstall.sh --purge-root # 同上，且浏览根目录为�
 
 - 根目录固定为程序的工作目录（`main.go` 中的 `rootDir = "."`），端口固定 `:8080`；要浏览其它目录需要改这两个常量后重新编译。
 - 只读：支持浏览与下载，不提供上传、删除、重命名。
-- 没有鉴权与 HTTPS，只适合放在内网或反向代理后面使用。
+- 浏览根目录默认是 `/`，页面能读到整台机器的文件（`/etc`、`/home` 都在内）；没有鉴权与 HTTPS，**只适合放在内网或加反向代理之后**，别直接暴露到公网。
+- 因为后端按相对路径 `./static`、`./icons` 取页面与图标，浏览根目录下会出现 `static`、`icons` 两个条目（指向程序目录的软链）。
 - 图标依赖 GitHub 上的 Ubuntu 官方 Yaru 上游仓库（`ubuntu/yaru`）；网络受限时 `sync-yaru.sh` 会失败，页面改用内置占位图标。
 - Yaru 上游没有彩色的 `folder.svg`，该图标取自 Yaru 的上游基座 Adwaita（`gnome/adwaita-icon-theme`）。
 - MIME 类型取自 Go 内置表，可能与系统 `mime` 命令不一致（例如 `.mod` 会被识别为 `video/mpeg`）。
